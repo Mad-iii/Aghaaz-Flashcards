@@ -11,6 +11,21 @@ A lead management and client flow platform featuring an admin dashboard, flow bu
 - **Admin Lock Screen** — secure access control for the admin area
 - **Configurable Settings** — adjust app behavior from a dedicated settings panel
 
+## How it works
+
+```mermaid
+flowchart LR
+    A[Admin] --> K[Lock screen] --> D[Dashboard]
+    D --> B[Flow builder<br/>design the cards]
+    B --> S[(Supabase)]
+    C[Client] --> F[Flashcard flow]
+    S --> F
+    F -->|answers| S
+    S --> L[Lead data] --> D
+```
+
+The lock screen is a convenience check in the browser. Protect the data itself with row level security in Supabase, and set your own `VITE_ADMIN_PASSCODE`.
+
 ## Tech Stack
 
 - **Frontend:** React + TypeScript
@@ -60,7 +75,7 @@ VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
 npm run dev
 ```
 
-The app will be available at `http://localhost:5173` by default.
+The app will be available at `http://localhost:3000` by default.
 
 ## Project Structure
 
@@ -92,4 +107,4 @@ This project is set up to deploy easily on [Vercel](https://vercel.com/). Connec
 
 ## License
 
-This project is privately maintained. All rights reserved unless otherwise specified.
+MIT. See [LICENSE](LICENSE).
