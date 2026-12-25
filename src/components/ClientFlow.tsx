@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Card, Lead, ChoiceRecord, CardOption } from '../types';
-import { loadCards, loadLeads, saveLeads, loadSettings, saveSettings, saveActiveChainId, saveChains } from '../data';
+import { loadCards, loadSettings, cacheSettings, cacheActiveChainId, cacheChains } from '../data';
 import { ArrowRight, CheckCircle, RefreshCw, Sliders, ChevronLeft } from 'lucide-react';
 
 interface ClientFlowProps {
@@ -30,9 +30,9 @@ export default function ClientFlow({ onNavigateToAdmin }: ClientFlowProps) {
           const dbChains = await lib.dbLoadChains();
           
           // Cache locally
-          saveSettings(dbSettings);
-          saveActiveChainId(dbActiveId);
-          saveChains(dbChains);
+          cacheSettings(dbSettings);
+          cacheActiveChainId(dbActiveId);
+          cacheChains(dbChains);
 
           setSettings(dbSettings);
           
@@ -59,6 +59,7 @@ export default function ClientFlow({ onNavigateToAdmin }: ClientFlowProps) {
   const [formData, setFormData] = useState<Record<string, string>>({});
   const [isCompleted, setIsCompleted] = useState<boolean>(false);
   const [newLead, setNewLead] = useState<Lead | null>(null);
+  const [isSending, setIsSending] = useState<boolean>(false);
   const flowStartTimeRef = useRef<number>(Date.now());
 
   // Parallax ref
@@ -125,6 +126,23 @@ export default function ClientFlow({ onNavigateToAdmin }: ClientFlowProps) {
     });
   };
 
+  // Show the thank-you card only once the lead is really saved
+  const sendLead = async (lead: Lead) => {
+    if (isSending) return;
+    setIsSending(true);
+    try {
+      const { dbSubmitLead } = await import('../lib/supabase');
+      await dbSubmitLead(lead);
+      setNewLead(lead);
+      setIsCompleted(true);
+    } catch (err) {
+      console.error('Failed to save lead:', err);
+      alert('Sorry, your details could not be sent. Please check your connection and try again.');
+    } finally {
+      setIsSending(false);
+    }
+  };
+
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeCard) return;
@@ -144,8 +162,7 @@ export default function ClientFlow({ onNavigateToAdmin }: ClientFlowProps) {
       const calculatedScore = Math.floor(Math.random() * 15) + 80;
       const durationSeconds = Math.round((Date.now() - flowStartTimeRef.current) / 1000);
 
-      const leads = loadLeads();
-      const leadId = `lead-${Date.now()}`;
+      const leadId = `lead-${crypto.randomUUID()}`;
       const newLeadRecord: Lead = {
         id: leadId,
         name,
@@ -160,18 +177,13 @@ export default function ClientFlow({ onNavigateToAdmin }: ClientFlowProps) {
         durationSeconds
       };
 
-      const updatedLeads = [newLeadRecord, ...leads];
-      saveLeads(updatedLeads);
-
-      setNewLead(newLeadRecord);
-      setIsCompleted(true);
+      sendLead(newLeadRecord);
     }
   };
 
   const submitLeadDirectly = (finalChoices: ChoiceRecord[]) => {
     const durationSeconds = Math.round((Date.now() - flowStartTimeRef.current) / 1000);
-    const leads = loadLeads();
-    const leadId = `lead-${Date.now()}`;
+    const leadId = `lead-${crypto.randomUUID()}`;
     const newLeadRecord: Lead = {
       id: leadId,
       name: 'Direct Visitor',
@@ -186,9 +198,7 @@ export default function ClientFlow({ onNavigateToAdmin }: ClientFlowProps) {
       durationSeconds
     };
 
-    saveLeads([newLeadRecord, ...leads]);
-    setNewLead(newLeadRecord);
-    setIsCompleted(true);
+    sendLead(newLeadRecord);
   };
 
   const handleBack = () => {
@@ -332,9 +342,10 @@ export default function ClientFlow({ onNavigateToAdmin }: ClientFlowProps) {
                         ))}
                         <button
                           type="submit"
+                          disabled={isSending}
                           className="w-full bg-indigo-600 text-white hover:bg-indigo-500 transition-all py-3 px-4 rounded-lg font-mono text-xs uppercase tracking-widest font-bold flex items-center justify-center gap-2 mt-4 shadow-lg shadow-indigo-600/20"
                         >
-                          {activeCard.submitButtonText || 'Submit Inquiries'}
+                          {isSending ? 'Sending…' : activeCard.submitButtonText || 'Submit Inquiries'}
                           <ArrowRight className="w-4 h-4" />
                         </button>
                       </form>

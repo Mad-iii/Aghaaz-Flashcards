@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { loadLeads, saveLeads, loadSettings } from '../data';
+import { loadLeads, cacheLeads, deleteLead, updateLeadStatus, loadSettings } from '../data';
 import { Lead } from '../types';
 import { 
   Search, 
@@ -31,7 +31,7 @@ export default function LeadData() {
       if (lib.isSupabaseConfigured()) {
         try {
           const dbLeads = await lib.dbLoadLeads();
-          saveLeads(dbLeads);
+          cacheLeads(dbLeads);
           setLeads(dbLeads);
         } catch (err) {
           console.error('Failed to async-sync LeadData list from Supabase:', err);
@@ -61,15 +61,9 @@ export default function LeadData() {
     if (!confirmed) return;
 
     const updated = leads.filter(l => l.id !== id);
-    saveLeads(updated);
+    cacheLeads(updated);
     setLeads(updated);
-    
-    // Direct cloud delete
-    import('../lib/supabase').then((lib) => {
-      if (lib.isSupabaseConfigured()) {
-        lib.dbDeleteLead(id).catch(err => console.error('Failed to delete lead from Supabase:', err));
-      }
-    });
+    deleteLead(id);
 
     if (selectedLead?.id === id) {
       setSelectedLead(null);
@@ -85,8 +79,9 @@ export default function LeadData() {
       }
       return l;
     });
-    saveLeads(updated);
+    cacheLeads(updated);
     setLeads(updated);
+    updateLeadStatus(id, status);
     if (selectedLead?.id === id) {
       setSelectedLead({ ...selectedLead, status });
     }

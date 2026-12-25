@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { loadLeads, loadSettings, saveLeads } from '../data';
+import { loadLeads, loadSettings, cacheLeads } from '../data';
 import { Lead } from '../types';
 import { 
   TrendingUp, 
@@ -39,7 +39,7 @@ export default function AdminDashboard({ onNavigateToTab }: AdminDashboardProps)
       if (lib.isSupabaseConfigured()) {
         try {
           const dbLeads = await lib.dbLoadLeads();
-          saveLeads(dbLeads);
+          cacheLeads(dbLeads);
           setLeads(dbLeads);
         } catch (err) {
           console.error('Failed to async-sync AdminDashboard leads from Supabase:', err);

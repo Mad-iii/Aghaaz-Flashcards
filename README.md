@@ -8,14 +8,14 @@ A lead management and client flow platform featuring an admin dashboard, flow bu
 - **Flow Builder** — design and customize client-facing flows
 - **Client Flow** — guided, flashcard-style experience for clients
 - **Lead Data Management** — capture, view, and organize lead information
-- **Admin Lock Screen** — secure access control for the admin area
+- **Admin sign-in** — uses the same admin accounts as Aghaaz Portal
 - **Configurable Settings** — adjust app behavior from a dedicated settings panel
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    A[Admin] --> K[Lock screen] --> D[Dashboard]
+    A[Admin] --> K[Portal account sign-in] --> D[Dashboard]
     D --> B[Flow builder<br/>design the cards]
     B --> S[(Supabase)]
     C[Client] --> F[Flashcard flow]
@@ -24,7 +24,7 @@ flowchart LR
     S --> L[Lead data] --> D
 ```
 
-The lock screen is a convenience check in the browser. Protect the data itself with row level security in Supabase, and set your own `VITE_ADMIN_PASSCODE`.
+The app shares its Supabase project with Aghaaz Portal. Database rules let visitors read the flow and submit a lead, and only active portal admins can see or change leads.
 
 ## Tech Stack
 
@@ -67,6 +67,8 @@ VITE_SUPABASE_URL=your_supabase_project_url
 VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
 ```
 
+Then run `supabase/flashcards.sql` in the Supabase SQL editor of the Aghaaz Portal project.
+
 > **Note:** Never commit your `.env` file. It's already excluded via `.gitignore`.
 
 ### 4. Run the app locally
@@ -95,6 +97,8 @@ The app will be available at `http://localhost:3000` by default.
 │   ├── data.ts
 │   ├── main.tsx
 │   └── types.ts
+├── supabase/
+│   └── flashcards.sql
 ├── index.html
 ├── package.json
 ├── tsconfig.json

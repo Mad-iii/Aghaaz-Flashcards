@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Card, CardOption, FormField, Chain } from '../types';
-import { loadCards, saveCards, loadChains, saveChains, loadActiveChainId, saveActiveChainId } from '../data';
+import { loadCards, saveCards, loadChains, saveChains, loadActiveChainId, saveActiveChainId, cacheChains, cacheActiveChainId, deleteChain } from '../data';
 import { 
   GitFork, 
   Cloud, 
@@ -59,8 +59,8 @@ export default function FlowBuilder({ onTriggerDeploy, triggerNewCardCount }: Fl
           const dbChains = await lib.dbLoadChains();
           
           // Save to local cache
-          saveActiveChainId(dbActiveId);
-          saveChains(dbChains);
+          cacheActiveChainId(dbActiveId);
+          cacheChains(dbChains);
           
           setChains(dbChains);
           setActiveChainId(dbActiveId);
@@ -172,6 +172,7 @@ export default function FlowBuilder({ onTriggerDeploy, triggerNewCardCount }: Fl
     const updatedChains = chains.filter(ch => ch.id !== selectedChainId);
     setChains(updatedChains);
     saveChains(updatedChains);
+    deleteChain(selectedChainId);
     
     // Fallback to another chain
     const nextChainId = updatedChains[0].id;

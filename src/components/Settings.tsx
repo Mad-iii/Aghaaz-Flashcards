@@ -1,30 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { loadSettings, saveSettings } from '../data';
 import { AgencySettings } from '../types';
-import { 
-  Palette, 
-  Cloud, 
-  Mail, 
-  Slack, 
-  Lock, 
-  Users, 
+import {
+  Palette,
+  Cloud,
+  Mail,
+  Slack,
+  Lock,
+  Users,
   CreditCard,
-  CheckCircle2,
   BellRing,
   Settings as SettingsIcon,
-  UploadCloud,
-  XCircle,
-  HelpCircle,
-  ChevronRight,
-  Database,
-  Key,
-  Copy,
-  Check,
-  RefreshCw,
-  AlertTriangle,
-  Server
+  ChevronRight
 } from 'lucide-react';
-import { getSupabaseConfig, saveSupabaseConfig, testSupabaseConnection, SUPABASE_SQL_SCHEMA } from '../lib/supabase';
 
 export default function Settings() {
   const [settings, setSettings] = useState<AgencySettings | null>(null);
@@ -32,25 +20,12 @@ export default function Settings() {
   const [primaryColor, setPrimaryColor] = useState('');
   const [accentColor, setAccentColor] = useState('');
 
-  // Supabase Integration State
-  const [supabaseUrl, setSupabaseUrl] = useState('');
-  const [supabaseKey, setSupabaseKey] = useState('');
-  const [isTesting, setIsTesting] = useState(false);
-  const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
-  const [showSqlSchema, setShowSqlSchema] = useState(false);
-  const [isCopied, setIsCopied] = useState(false);
-
   useEffect(() => {
     const loaded = loadSettings();
     setSettings(loaded);
     setLogoInput(loaded.logoUrl);
     setPrimaryColor(loaded.primaryColor);
     setAccentColor(loaded.accentColor);
-
-    // Initial load of Supabase credentials
-    const config = getSupabaseConfig();
-    setSupabaseUrl(config.url || '');
-    setSupabaseKey(config.anonKey || '');
   }, []);
 
   if (!settings) {
@@ -79,7 +54,7 @@ export default function Settings() {
     setSettings(updated);
   };
 
-  const handleSaveAll = () => {
+  const handleSaveAll = async () => {
     if (!settings) return;
     const finalSettings: AgencySettings = {
       ...settings,
@@ -88,13 +63,15 @@ export default function Settings() {
       accentColor: accentColor
     };
 
-    saveSettings(finalSettings);
-    
-    // Save Supabase Configuration
-    saveSupabaseConfig(supabaseUrl, supabaseKey);
-    
-    alert('Global settings and Supabase configurations saved successfully! Brand styling and database sync are active.');
-    
+    try {
+      await saveSettings(finalSettings);
+    } catch (err) {
+      console.error('Failed to save settings:', err);
+      alert('Settings could not be saved. Please try again.');
+      return;
+    }
+    alert('Settings saved.');
+
     // Force reload page to apply logo change across header instantly
     window.location.reload();
   };
@@ -296,135 +273,6 @@ export default function Settings() {
           </div>
         </section>
 
-        {/* Supabase Cloud Database Sync Integration */}
-        <section className="bg-[#0F1115] border border-slate-800/80 p-6 rounded-xl shadow-xs text-left">
-          <div className="flex justify-between items-center mb-6 pb-2 border-b border-slate-800/60">
-            <div className="flex items-center gap-3">
-              <Database className="w-5 h-5 text-indigo-400" />
-              <h3 className="font-display font-bold text-sm text-white uppercase tracking-wider">Supabase Cloud Database</h3>
-            </div>
-            <span className="font-mono text-[9px] bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 px-2 py-0.5 rounded font-bold tracking-wider uppercase">
-              {supabaseUrl && supabaseKey ? 'CONNECTED' : 'LOCAL CACHE MODE'}
-            </span>
-          </div>
-
-          <div className="space-y-4">
-            <p className="text-xs text-slate-400 font-sans leading-relaxed">
-              Connect this campaign application to your live Supabase cloud database. All configured paths, active sequences, settings, and submitted client inquiries will automatically synchronize to the cloud, allowing multiple visitors and admin dashboards to load identical state simultaneously.
-            </p>
-
-            <div className="grid grid-cols-1 gap-4 pt-2">
-              <div>
-                <label className="block text-[10px] font-mono text-slate-500 uppercase tracking-widest mb-2 font-semibold">
-                  Supabase API URL
-                </label>
-                <div className="relative">
-                  <Server className="absolute left-3 top-2.5 w-4 h-4 text-slate-500" />
-                  <input 
-                    type="text" 
-                    value={supabaseUrl}
-                    onChange={(e) => { setSupabaseUrl(e.target.value); setTestResult(null); }}
-                    placeholder="https://your-project.supabase.co"
-                    className="w-full pl-9 pr-4 py-2 text-xs bg-[#1A1D23] border border-slate-800 rounded focus:outline-none focus:border-indigo-500 font-semibold text-slate-200"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-mono text-slate-500 uppercase tracking-widest mb-2 font-semibold">
-                  Supabase Anon API Key
-                </label>
-                <div className="relative">
-                  <Key className="absolute left-3 top-2.5 w-4 h-4 text-slate-500" />
-                  <input 
-                    type="password" 
-                    value={supabaseKey}
-                    onChange={(e) => { setSupabaseKey(e.target.value); setTestResult(null); }}
-                    placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.your-anon-key-here..."
-                    className="w-full pl-9 pr-4 py-2 text-xs bg-[#1A1D23] border border-slate-800 rounded focus:outline-none focus:border-indigo-500 font-mono text-slate-300"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Test Connection and SQL Schema Actions */}
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <button
-                type="button"
-                onClick={async () => {
-                  if (!supabaseUrl || !supabaseKey) {
-                    setTestResult({ success: false, message: 'Please provide both the Supabase URL and Anon API Key before testing.' });
-                    return;
-                  }
-                  setIsTesting(true);
-                  setTestResult(null);
-                  try {
-                    // Temporarily save to test
-                    saveSupabaseConfig(supabaseUrl, supabaseKey);
-                    const res = await testSupabaseConnection();
-                    setTestResult(res);
-                  } catch (err: any) {
-                    setTestResult({ success: false, message: `Failed to connect: ${err.message || err}` });
-                  } finally {
-                    setIsTesting(false);
-                  }
-                }}
-                disabled={isTesting}
-                className="bg-slate-800 border border-slate-700/40 text-slate-300 hover:bg-slate-700 hover:text-white px-4 py-2.5 rounded-lg text-xs font-mono font-bold uppercase tracking-wider cursor-pointer transition-colors flex items-center gap-2"
-              >
-                {isTesting ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-                Test Database Connection
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowSqlSchema(!showSqlSchema)}
-                className="bg-transparent border border-slate-800 hover:border-slate-700 text-slate-400 hover:text-white px-4 py-2.5 rounded-lg text-xs font-mono font-bold uppercase tracking-wider cursor-pointer transition-colors"
-              >
-                {showSqlSchema ? 'Hide SQL Script' : 'View PostgreSQL SQL Script'}
-              </button>
-            </div>
-
-            {/* Connection Test feedback */}
-            {testResult && (
-              <div className={`p-3.5 rounded-lg border text-xs flex items-start gap-2.5 leading-normal ${
-                testResult.success 
-                  ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' 
-                  : 'bg-rose-500/10 border-rose-500/20 text-rose-400'
-              }`}>
-                {testResult.success ? <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" /> : <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />}
-                <span>{testResult.message}</span>
-              </div>
-            )}
-
-            {/* SQL Script Instruction code block */}
-            {showSqlSchema && (
-              <div className="space-y-2 mt-4">
-                <div className="flex justify-between items-center">
-                  <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider font-semibold">PostgreSQL Initialization Script</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(SUPABASE_SQL_SCHEMA);
-                      setIsCopied(true);
-                      setTimeout(() => setIsCopied(false), 2000);
-                    }}
-                    className="flex items-center gap-1.5 text-[10px] font-mono font-bold text-indigo-400 hover:text-indigo-300 bg-indigo-500/5 hover:bg-indigo-500/10 border border-indigo-500/20 px-2 py-1 rounded cursor-pointer transition-all"
-                  >
-                    {isCopied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                    {isCopied ? 'Copied!' : 'Copy SQL Script'}
-                  </button>
-                </div>
-                <div className="relative">
-                  <pre className="p-4 bg-[#0A0B0D] border border-slate-800/80 rounded-lg overflow-x-auto text-[11px] font-mono text-slate-300 max-h-[220px] scrollbar-thin">
-                    <code>{SUPABASE_SQL_SCHEMA}</code>
-                  </pre>
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-
         {/* Lead Alerts Preferences & Account actions */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           
@@ -487,7 +335,7 @@ export default function Settings() {
 
             <div className="space-y-3">
               <button 
-                onClick={() => alert('Passcode reset protocol initiated. Secure link dispatched to mahdsadiq180@gmail.com.')}
+                onClick={() => alert('Change your password in Aghaaz Portal. This app uses the same account.')}
                 className="w-full bg-[#1A1D23] border border-slate-800/80 hover:border-slate-700 p-3 rounded flex items-center justify-between text-xs text-slate-200 font-semibold cursor-pointer transition-colors"
               >
                 <div className="flex items-center gap-2">

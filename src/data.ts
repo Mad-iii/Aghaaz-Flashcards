@@ -184,7 +184,10 @@ export const defaultChains: Chain[] = [
 const runSupabaseSave = (fn: (lib: any) => Promise<any>) => {
   import('./lib/supabase').then(lib => {
     if (lib.isSupabaseConfigured()) {
-      fn(lib).catch(err => console.error('Supabase background sync failed:', err));
+      fn(lib).catch(err => {
+        console.error('Supabase background sync failed:', err);
+        alert('Your last change could not be saved to the database. Please check your connection, sign in again and retry.');
+      });
     }
   }).catch(err => {
     console.error('Failed to import Supabase client inside background sync:', err);
@@ -234,17 +237,29 @@ export const saveCards = (cards: Card[]): void => {
 };
 
 export const loadLeads = (): Lead[] => getLocalStorage<Lead[]>('aghaaz_leads', defaultLeads);
-export const saveLeads = (leads: Lead[]): void => {
-  setLocalStorage<Lead[]>('aghaaz_leads', leads);
-  runSupabaseSave(async (lib) => {
-    await lib.dbSaveAllLeads(leads);
-  });
-};
+
+// Local copies only, for data that was just read from the database
+export const cacheChains = (chains: Chain[]): void => setLocalStorage('aghaaz_chains', chains);
+export const cacheActiveChainId = (id: string): void => setLocalStorage('aghaaz_active_chain_id', id);
+export const cacheLeads = (leads: Lead[]): void => setLocalStorage('aghaaz_leads', leads);
+export const cacheSettings = (settings: AgencySettings): void => setLocalStorage('aghaaz_settings', settings);
+
+// Removes client details from this browser when the admin leaves
+export const clearCachedLeads = (): void => localStorage.removeItem('aghaaz_leads');
+
+export const updateLeadStatus = (id: string, status: Lead['status']): void =>
+  runSupabaseSave((lib) => lib.dbUpdateLeadStatus(id, status));
+
+export const deleteLead = (id: string): void =>
+  runSupabaseSave((lib) => lib.dbDeleteLead(id));
+
+export const deleteChain = (id: string): void =>
+  runSupabaseSave((lib) => lib.dbDeleteChain(id));
 
 export const loadSettings = (): AgencySettings => getLocalStorage<AgencySettings>('aghaaz_settings', defaultSettings);
-export const saveSettings = (settings: AgencySettings): void => {
-  setLocalStorage<AgencySettings>('aghaaz_settings', settings);
-  runSupabaseSave(async (lib) => {
-    await lib.dbSaveSettings(settings);
-  });
+// Resolves once the database has the change
+export const saveSettings = async (settings: AgencySettings): Promise<void> => {
+  const lib = await import('./lib/supabase');
+  if (lib.isSupabaseConfigured()) await lib.dbSaveSettings(settings);
+  cacheSettings(settings);
 };
